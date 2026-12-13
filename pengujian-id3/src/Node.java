@@ -6,12 +6,19 @@ public class Node {
     private Node parent;
     private String data;
     private NodeType type;
+    private String majorityClass;
 
     public Node() {}
 
     public Node(String data, NodeType type) {
         this.data = data;
         this.type = type;
+    }
+
+    public Node(String data, NodeType type, String majorityClass) {
+        this.data = data;
+        this.type = type;
+        this.majorityClass = majorityClass;
     }
 
     public void setData(String data) {
@@ -28,6 +35,14 @@ public class Node {
 
     public void setType(NodeType type) {
         this.type = type;
+    }
+
+    public String getMajorityClass() {
+        return majorityClass;
+    }
+
+    public void setMajorityClass(String majorityClass) {
+        this.majorityClass = majorityClass;
     }
 
     public List<Node> getChildren() {
