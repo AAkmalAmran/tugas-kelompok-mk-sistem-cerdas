@@ -1,0 +1,28 @@
+# Hasil kompilasi Java
+out/
+bin/
+build/
+*.class
+*.jar
+*.war
+*.ear
+
+# Konfigurasi IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Konfigurasi VS Code
+.vscode/
+
+# Konfigurasi Eclipse IDE
+.settings/
+.classpath
+.project
+
+# Log & file sistem OS
+*.log
+hs_err_pid*
+.DS_Store
+Thumbs.db
