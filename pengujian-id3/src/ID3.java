@@ -21,16 +21,19 @@ public class ID3 {
             Evaluator.SplitResult split = Evaluator.trainTestSplit(data, 0.8, seed);
             Tree trainTree = new Tree();
             trainTree.setRoot(buildTree(split.train));
-            String fallbackClass = getMajorityTarget(split.train);
+            String globalFallback = getMajorityTarget(split.train);
 
-            Evaluator.evaluate(trainTree, split.test, fallbackClass, true);
+            Evaluator.evaluate(trainTree, split.test, globalFallback, true);
 
             // 2. 5-Fold Cross-Validation
             Evaluator.kFoldCrossValidation(data, 5, seed);
 
-            // 3. Latih model penuh untuk ekspor aturan & visualisasi diagram
+            // 3. Latih model penuh untuk cetak pohon, ekspor aturan, & visualisasi diagram
             Tree fullTree = new Tree();
             fullTree.setRoot(buildTree(data));
+
+            System.out.println("\n=== STRUKTUR ID3 DECISION TREE ===");
+            fullTree.print(); // <-- Ditambahkan kembali untuk mencetak pohon ke terminal
 
             List<String> rules = fullTree.extractRules();
             System.out.println("\n=== RULE EXTRACTION (Total: " + rules.size() + " aturan) ===");
@@ -88,17 +91,19 @@ public class ID3 {
     private static Node buildTree(List<ArrayList<String>> data, boolean isRoot) {
         List<String> headers = data.get(0);
         int targetCol = headers.size() - 1;
+        String localMajority = getMajorityTarget(data);
 
         Set<String> uniqueTargets = new HashSet<>();
         for (int i = 1; i < data.size(); i++) {
             uniqueTargets.add(data.get(i).get(targetCol));
         }
         if (uniqueTargets.size() == 1) {
-            return new Node(uniqueTargets.iterator().next(), NodeType.LEAFNODE);
+            String leafVal = uniqueTargets.iterator().next();
+            return new Node(leafVal, NodeType.LEAFNODE, leafVal);
         }
 
         if (headers.size() == 1) {
-            return new Node(getMajorityTarget(data), NodeType.LEAFNODE);
+            return new Node(localMajority, NodeType.LEAFNODE, localMajority);
         }
 
         int bestCol = -1;
@@ -112,10 +117,14 @@ public class ID3 {
         }
 
         if (bestCol == -1 || maxGain <= 0.0) {
-            return new Node(getMajorityTarget(data), NodeType.LEAFNODE);
+            return new Node(localMajority, NodeType.LEAFNODE, localMajority);
         }
 
-        Node attrNode = new Node(headers.get(bestCol), isRoot ? NodeType.ROOTNODE : NodeType.BRANCH);
+        Node attrNode = new Node(
+                headers.get(bestCol),
+                isRoot ? NodeType.ROOTNODE : NodeType.BRANCH,
+                localMajority
+        );
 
         Set<String> uniqueValues = new LinkedHashSet<>();
         for (int i = 1; i < data.size(); i++) {
@@ -123,8 +132,9 @@ public class ID3 {
         }
 
         for (String val : uniqueValues) {
-            Node branchNode = new Node(val, NodeType.BRANCH);
             List<ArrayList<String>> subset = filterAndRemoveColumn(data, bestCol, val);
+            String branchMajority = getMajorityTarget(subset);
+            Node branchNode = new Node(val, NodeType.BRANCH, branchMajority);
             branchNode.addChild(buildTree(subset, false));
             attrNode.addChild(branchNode);
         }
@@ -201,17 +211,16 @@ public class ID3 {
         return Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey();
     }
 
-    public static String predict(Node node, Map<String, String> input, String fallbackClass) {
+    public static String predict(Node node, Map<String, String> input, String globalFallback) {
         if (node.getType() == NodeType.LEAFNODE || node.getChildren().isEmpty()) {
             return node.getData();
         }
         String val = input.get(node.getData());
         for (Node branch : node.getChildren()) {
             if (branch.getData().equalsIgnoreCase(val)) {
-                return predict(branch.getChildren().get(0), input, fallbackClass);
+                return predict(branch.getChildren().get(0), input, globalFallback);
             }
         }
-        // Fallback jika kombinasi nilai atribut tidak muncul pada subset training
-        return fallbackClass;
+        return node.getMajorityClass() != null ? node.getMajorityClass() : globalFallback;
     }
 }
