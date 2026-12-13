@@ -18,7 +18,7 @@ javac -version
 1. **Clone repository**
    ```bash
    git clone https://github.com/AAkmalAmran/tugas-kelompok-mk-sistem-cerdas.git
-   cd tugas-kelompok-mk-sistem-cerdas/YesNoGameSolution
+   cd tugas-kelompok-mk-sistem-cerdas/YesNoGame
    ```
 
 2. **Compile source code**
