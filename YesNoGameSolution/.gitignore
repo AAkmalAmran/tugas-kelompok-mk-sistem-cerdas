@@ -1,0 +1,15 @@
+# Compiled Java classes
+bin/
+*.class
+
+# Runtime save file
+game.ser
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Eclipse
+.project
+.classpath
+.settings/
