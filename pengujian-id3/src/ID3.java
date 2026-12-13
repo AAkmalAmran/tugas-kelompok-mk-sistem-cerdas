@@ -1,5 +1,6 @@
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.IOException;
 import java.util.*;
 
 public class ID3 {
@@ -10,34 +11,45 @@ public class ID3 {
 
     public static void main(String[] args) {
         String filepath = "data/car_evaluation.csv";
+        long seed = 42L;
 
         try {
             List<ArrayList<String>> data = loadCSV(filepath);
+            System.out.println("Total baris dataset: " + (data.size() - 1));
 
-            // Preview 5 baris pertama + header
-            System.out.println("Preview Dataset (Total baris data: " + (data.size() - 1) + "):");
-            printArrayList(data.subList(0, Math.min(6, data.size())));
+            // 1. Train-Test Split (80% Train / 20% Test) + Confusion Matrix + Classification Report
+            Evaluator.SplitResult split = Evaluator.trainTestSplit(data, 0.8, seed);
+            Tree trainTree = new Tree();
+            trainTree.setRoot(buildTree(split.train));
+            String fallbackClass = getMajorityTarget(split.train);
 
-            // Bangun Decision Tree ID3
-            Tree tree = new Tree();
-            tree.setRoot(buildTree(data, true));
+            Evaluator.evaluate(trainTree, split.test, fallbackClass, true);
 
-            System.out.println("\nID3 Decision Tree:");
-            tree.print();
+            // 2. 5-Fold Cross-Validation
+            Evaluator.kFoldCrossValidation(data, 5, seed);
 
-            // Contoh uji prediksi pada 1 data baru
-            Map<String, String> testCar = new HashMap<>();
-            testCar.put("buying", "low");
-            testCar.put("maint", "low");
-            testCar.put("doors", "4");
-            testCar.put("persons", "4");
-            testCar.put("lug_boot", "big");
-            testCar.put("safety", "high");
+            // 3. Latih model penuh untuk ekspor aturan & visualisasi diagram
+            Tree fullTree = new Tree();
+            fullTree.setRoot(buildTree(data));
 
-            System.out.println("\nPrediksi " + testCar + " -> " + predict(tree.getRoot(), testCar));
+            List<String> rules = fullTree.extractRules();
+            System.out.println("\n=== RULE EXTRACTION (Total: " + rules.size() + " aturan) ===");
+            for (int i = 0; i < Math.min(10, rules.size()); i++) {
+                System.out.printf("%d. %s%n", i + 1, rules.get(i));
+            }
+            if (rules.size() > 10) {
+                System.out.println("... (lihat seluruh aturan di output/rules.txt)");
+            }
+
+            fullTree.exportRules("output/rules.txt");
+            fullTree.exportDot("output/tree.dot");
+            fullTree.exportMermaid("output/tree.mmd");
+            System.out.println("\nEkspor selesai: output/rules.txt, output/tree.dot, output/tree.mmd");
 
         } catch (FileNotFoundException e) {
             System.err.println("File tidak ditemukan: " + filepath);
+        } catch (IOException e) {
+            System.err.println("Gagal menulis file ekspor: " + e.getMessage());
         }
     }
 
@@ -61,7 +73,6 @@ public class ID3 {
             throw new IllegalArgumentException("Dataset tidak valid atau kolom kurang dari 2.");
         }
 
-        // Otomatis tambahkan header jika file car_evaluation.csv belum memiliki baris header
         List<String> firstRow = data.get(0);
         if (firstRow.size() == 7 && Arrays.asList("vhigh", "high", "med", "low").contains(firstRow.get(0).toLowerCase())) {
             data.add(0, new ArrayList<>(CAR_DEFAULT_HEADERS));
@@ -70,32 +81,14 @@ public class ID3 {
         return data;
     }
 
-    public static void printArrayList(List<ArrayList<String>> data) {
-        List<Integer> maxColWidths = new ArrayList<>();
-        for (ArrayList<String> row : data) {
-            for (int col = 0; col < row.size(); col++) {
-                int len = row.get(col).length();
-                if (maxColWidths.size() <= col) {
-                    maxColWidths.add(len);
-                } else if (len > maxColWidths.get(col)) {
-                    maxColWidths.set(col, len);
-                }
-            }
-        }
-
-        for (ArrayList<String> row : data) {
-            for (int col = 0; col < row.size(); col++) {
-                System.out.printf("| %-" + maxColWidths.get(col) + "s ", row.get(col));
-            }
-            System.out.println("|");
-        }
+    public static Node buildTree(List<ArrayList<String>> data) {
+        return buildTree(data, true);
     }
 
     private static Node buildTree(List<ArrayList<String>> data, boolean isRoot) {
         List<String> headers = data.get(0);
         int targetCol = headers.size() - 1;
 
-        // Base case 1: semua baris memiliki target yang sama (pure node)
         Set<String> uniqueTargets = new HashSet<>();
         for (int i = 1; i < data.size(); i++) {
             uniqueTargets.add(data.get(i).get(targetCol));
@@ -104,12 +97,10 @@ public class ID3 {
             return new Node(uniqueTargets.iterator().next(), NodeType.LEAFNODE);
         }
 
-        // Base case 2: tidak ada atribut tersisa, pilih target mayoritas
         if (headers.size() == 1) {
             return new Node(getMajorityTarget(data), NodeType.LEAFNODE);
         }
 
-        // Pilih atribut dengan Information Gain tertinggi
         int bestCol = -1;
         double maxGain = -1.0;
         for (int col = 0; col < targetCol; col++) {
@@ -126,7 +117,6 @@ public class ID3 {
 
         Node attrNode = new Node(headers.get(bestCol), isRoot ? NodeType.ROOTNODE : NodeType.BRANCH);
 
-        // Kelompokkan nilai unik pada atribut terpilih
         Set<String> uniqueValues = new LinkedHashSet<>();
         for (int i = 1; i < data.size(); i++) {
             uniqueValues.add(data.get(i).get(bestCol));
@@ -170,7 +160,7 @@ public class ID3 {
             String key = data.get(i).get(colIndex);
             partitions.computeIfAbsent(key, k -> {
                 List<ArrayList<String>> list = new ArrayList<>();
-                list.add(data.get(0)); // sertakan header
+                list.add(data.get(0));
                 return list;
             }).add(data.get(i));
         }
@@ -187,12 +177,10 @@ public class ID3 {
     private static List<ArrayList<String>> filterAndRemoveColumn(List<ArrayList<String>> data, int colIndex, String value) {
         List<ArrayList<String>> result = new ArrayList<>();
 
-        // Header baru tanpa colIndex
         ArrayList<String> newHeader = new ArrayList<>(data.get(0));
         newHeader.remove(colIndex);
         result.add(newHeader);
 
-        // Baris yang cocok tanpa colIndex
         for (int i = 1; i < data.size(); i++) {
             if (data.get(i).get(colIndex).equals(value)) {
                 ArrayList<String> newRow = new ArrayList<>(data.get(i));
@@ -203,7 +191,7 @@ public class ID3 {
         return result;
     }
 
-    private static String getMajorityTarget(List<ArrayList<String>> data) {
+    public static String getMajorityTarget(List<ArrayList<String>> data) {
         int targetCol = data.get(0).size() - 1;
         Map<String, Integer> counts = new HashMap<>();
         for (int i = 1; i < data.size(); i++) {
@@ -213,16 +201,17 @@ public class ID3 {
         return Collections.max(counts.entrySet(), Map.Entry.comparingByValue()).getKey();
     }
 
-    public static String predict(Node node, Map<String, String> input) {
+    public static String predict(Node node, Map<String, String> input, String fallbackClass) {
         if (node.getType() == NodeType.LEAFNODE || node.getChildren().isEmpty()) {
             return node.getData();
         }
         String val = input.get(node.getData());
         for (Node branch : node.getChildren()) {
             if (branch.getData().equalsIgnoreCase(val)) {
-                return predict(branch.getChildren().get(0), input);
+                return predict(branch.getChildren().get(0), input, fallbackClass);
             }
         }
-        return "Unknown";
+        // Fallback jika kombinasi nilai atribut tidak muncul pada subset training
+        return fallbackClass;
     }
 }

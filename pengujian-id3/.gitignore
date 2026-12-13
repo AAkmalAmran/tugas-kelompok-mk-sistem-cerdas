@@ -1,5 +1,6 @@
 # Hasil kompilasi Java
 out/
+output/
 bin/
 build/
 *.class
