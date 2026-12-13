@@ -203,7 +203,9 @@ task testJaCaMo {
     }
 }
 tasks.test.finalizedBy testJaCaMo
-
+tasks.withType(JavaExec).configureEach {
+    standardInput = System.in
+}
 clean {
     delete 'bin'
     delete 'build'

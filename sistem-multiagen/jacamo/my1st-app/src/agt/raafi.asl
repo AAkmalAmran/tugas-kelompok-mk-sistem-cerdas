@@ -1,31 +1,22 @@
-!start_registration.
+!init_reception.
 
-+!start_registration
-    <- .wait(queue_size(_));         // tunggu hingga focus ke artifact aktif
-       .wait(play(Doc, doctor, _));  // cari agen pemegang role doctor via Moise
-       .print("Klinik dibuka. Dokter bertugas: ", Doc);
++!init_reception
+    <- .wait(queue_size(_));
+       .wait(play(Doc, doctor, _));
+       .print("Klinik dibuka. Dokter bertugas: ", Doc, ". Silakan ketik input pasien di terminal.").
 
-       .wait(500);
-       registerPatient("Andi", "normal");
++cli_register(Name, "emergency")
+    <- .wait(play(Doc, doctor, _));
+       .print("Mendaftarkan pasien DARURAT: ", Name, " & mengirim alert ke ", Doc);
+       registerPatient(Name, "emergency");
+       .send(Doc, tell, emergency_alert(Name)).
 
-       .wait(600);
-       registerPatient("Budi", "normal");
++cli_register(Name, "normal")
+    <- .print("Mendaftarkan pasien reguler: ", Name);
+       registerPatient(Name, "normal").
 
-       .wait(600);
-       registerPatient("Citra", "normal");
-
-       .wait(500);
-       registerPatient("Dina", "emergency");
-       .send(Doc, tell, emergency_alert("Dina"));
-
-       .wait(1000);
-       registerPatient("Eko", "normal");
-
-       .wait(700);
-       registerPatient("Fajar", "emergency");
-       .send(Doc, tell, emergency_alert("Fajar"));
-
-       .wait(1000);
++cli_close
+    <- .wait(play(Doc, doctor, _));
        .print("Pendaftaran ditutup. Menunggu dokter menyelesaikan sisa antrean.");
        .send(Doc, tell, registration_closed).
 

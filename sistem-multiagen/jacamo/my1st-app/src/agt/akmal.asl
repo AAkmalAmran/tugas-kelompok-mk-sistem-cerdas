@@ -23,12 +23,12 @@
 // Plan pemeriksaan berbasis konteks prioritas (BDI)
 +!examine(Name, "emergency")
     <- .print("[PRIORITAS TINGGI] Menangani pasien DARURAT: ", Name, "...");
-       .wait(2000);
+       .wait(10000);
        .print("Selesai menangani pasien DARURAT: ", Name).
 
 +!examine(Name, "normal")
     <- .print("[REGULER] Memeriksa pasien normal: ", Name, "...");
-       .wait(1800);
+       .wait(5000);
        .print("Selesai memeriksa pasien normal: ", Name).
 
 +!examine("NONE", _)
