@@ -1,0 +1,26 @@
+# Gradle build & cache
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# JaCaMo runtime logs
+log/
+*.log
+
+# Java compiled files
+bin/
+out/
+*.class
+
+# Archive installer
+np1.3.zip
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+.DS_Store
+Thumbs.db
